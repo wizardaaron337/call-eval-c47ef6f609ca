@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Qmoxi · What happens after a call is recorded</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A0A0B; --gold:#D4AF37; --gold-d:#C5A028; --gold-l:#FCF0A5; --cream:#FCF6E2;
+  --ink:#1C1B19; --muted:#6B675E; --card:#FFFDF8; --line:rgba(28,27,25,.10);
+  --green:#1E7F52; --green-bg:#E3F3EA; --amber:#A8500C; --amber-bg:#FCEBD9;
+  --blue:#2563EB; --blue-bg:#E7EEFD; --grey:#3d4450; --grey-bg:#EEF0F3;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  --serif:'Cormorant Garamond','Cormorant',Georgia,'Times New Roman',serif;
+  --t:.45s cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#000;overflow:hidden}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;
+  background:radial-gradient(1200px 700px at 50% 40%, #17150f 0%, #0d0d0e 55%, #08080a 100%);color:var(--cream)}
+.abs{position:absolute}
+
+/* ---------- generic in/out ---------- */
+.fx{opacity:0;transform:translateY(14px);transition:opacity var(--t),transform var(--t);pointer-events:none}
+.fx.on{opacity:1;transform:none}
+.fx.fade{transform:none}
+.fx.pop{transform:scale(.94)}
+.fx.pop.on{transform:none}
+.swap{position:absolute;left:0;top:0;white-space:nowrap;opacity:0;transition:opacity var(--t)}
+.swap.on{opacity:1}
+
+/* ---------- header ---------- */
+#logo{left:64px;top:28px;height:104px;width:auto}
+.headline{left:0;width:1920px;top:56px;text-align:center;font-family:var(--serif);font-weight:500;font-size:62px;line-height:1;letter-spacing:.2px;color:var(--cream)}
+.headline em{font-style:normal;color:var(--gold)}
+.hl-swap{position:absolute;left:0;top:0;width:1920px;opacity:0;transition:opacity var(--t)}
+.hl-swap.on{opacity:1}
+#prepared{right:80px;top:70px;font-size:20px;color:rgba(252,246,226,.55);letter-spacing:.3px;text-align:right}
+
+/* ---------- lanes ---------- */
+.lane{top:160px;width:528px;height:640px;border-radius:26px;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.018));
+  border:1px solid rgba(212,175,55,.20);transition:border-color var(--t),box-shadow var(--t),background var(--t),opacity var(--t)}
+#lane1{left:80px}#lane2{left:696px}#lane3{left:1312px}
+.lane.active{border-color:rgba(212,175,55,.70);box-shadow:0 0 0 1px rgba(212,175,55,.25),0 0 46px rgba(212,175,55,.10);
+  background:linear-gradient(180deg,rgba(212,175,55,.085),rgba(255,255,255,.02))}
+.lane-head{position:absolute;left:28px;right:28px;top:22px;height:68px;display:flex;align-items:center;gap:18px}
+.lane-icon{width:62px;height:62px;border-radius:50%;border:1.5px solid rgba(212,175,55,.7);display:flex;align-items:center;justify-content:center;color:var(--gold);flex:none}
+.lane-icon svg{width:30px;height:30px}
+.lane-name{font-family:var(--serif);font-weight:600;font-size:44px;line-height:1;color:var(--gold)}
+.lane-sub{font-size:22px;color:#F7F1E4;margin-top:6px;white-space:nowrap}
+.lane-rule{position:absolute;left:28px;right:28px;top:104px;height:1px;background:rgba(212,175,55,.18)}
+.placeholder{width:528px;text-align:center;color:rgba(252,246,226,.42);font-size:22px;line-height:1.4}
+.placeholder svg{width:68px;height:68px;display:block;margin:0 auto 22px;opacity:1;overflow:visible;color:rgba(212,175,55,.92);shape-rendering:geometricPrecision}
+
+/* connectors */
+.conn{top:478px;width:40px;height:40px;margin-left:-20px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(212,175,55,.28);background:#0d0d0e;color:rgba(212,175,55,.45);transition:all var(--t)}
+.conn svg{width:18px;height:18px}
+.conn.lit{background:var(--gold);color:#111;border-color:var(--gold);box-shadow:0 0 26px rgba(212,175,55,.45)}
+.conn.done{color:var(--gold);border-color:rgba(212,175,55,.6)}
+#conn1{left:652px}#conn2{left:1268px}
+
+.grp{position:absolute;left:0;top:0;width:0;height:0}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);color:var(--ink);border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.w500{width:500px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;font-size:21px;font-weight:600;white-space:nowrap}
+.pill svg{width:18px;height:18px}
+.pill.green{background:var(--green-bg);color:var(--green)}
+.pill.amber{background:var(--amber-bg);color:var(--amber)}
+.pill.blue{background:var(--blue-bg);color:var(--blue)}
+.pill.na{background:var(--grey-bg);color:var(--grey)}
+.pill.sm{height:28px;padding:0 10px;font-size:18px;border-radius:14px}
+.pill.sm svg{width:15px;height:15px}
+.c-head{display:flex;align-items:center;justify-content:space-between;height:36px}
+.c-title{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:700}
+.c-title svg{width:26px;height:26px;color:#7a5d10}
+
+#fileCard{left:94px;top:278px;height:112px;padding:0 22px;display:flex;align-items:center;gap:18px}
+#fileCard.fx{transform:none;transition:opacity .8s ease;transition-delay:.04s}
+#fileCard .pill{opacity:0;transition:opacity .45s ease .42s}
+#fileCard.on .pill{opacity:1}
+#holdCard.fx{transition-delay:.22s}
+#waveCard.fx{transition-delay:.42s}
+.ficon{width:64px;height:64px;border-radius:16px;background:#16150f;color:var(--gold);display:flex;align-items:center;justify-content:center;flex:none}
+.ficon svg{width:30px;height:30px}
+.f-title{font-size:28px;font-weight:700;line-height:36px;display:flex;align-items:center;gap:12px}
+.f-sub{font-size:22px;color:var(--muted);line-height:30px}
+#holdCard{left:94px;top:404px;height:74px;padding:0 22px;display:flex;align-items:center;gap:14px;font-size:22px}
+#holdCard b{font-weight:700}
+#holdCard span{color:var(--muted)}
+#waveCard{left:94px;top:492px;height:276px;padding:16px 24px}
+#wave{display:block;margin-top:12px;width:452px;height:148px}
+#wave rect.b{fill:#B79A3A}
+#wave rect.scan{fill:url(#scanGlow);opacity:0}
+#waveCard.on #wave rect.scan{opacity:1}
+.axis{display:flex;justify-content:space-between;font-size:18px;color:var(--muted);margin-top:8px;font-variant-numeric:tabular-nums}
+
+/* ---------- Transcript lane ---------- */
+#tCard{left:710px;top:278px;width:500px;height:252px;padding:10px 20px 0;overflow:hidden}
+.tl{position:relative;padding:4px 0 4px 12px;border-left:3px solid transparent;border-radius:4px;transition:background var(--t),border-color var(--t)}
+.tl + .tl{margin-top:2px}
+.tmeta{position:relative;height:22px;font-size:17px;color:var(--muted);display:flex;align-items:center;gap:10px}
+.tmeta .time{font-variant-numeric:tabular-nums;width:40px;flex:none}
+.spk{position:relative;width:240px;height:22px}
+.spk .swap{font-weight:600;color:#5d594f}
+.spk .swap.r-agent{color:#7a5d10}
+.spk .swap.r-member{color:var(--blue)}
+.ttext{font-size:18px;line-height:22px;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sumCard{left:710px;top:540px;width:500px;height:252px;padding:0;overflow:hidden}
+#sumCard .swap{left:28px;right:28px;top:18px;bottom:16px;white-space:normal}
+#sumCard .route{align-items:flex-start;height:auto;padding:18px 0;border-bottom:1px solid var(--line)}
+#sumCard .route:last-child{border-bottom:0}
+#sumCard .route .rb{margin-top:3px}
+#sumCard .route small{display:block;margin:6px 0 0;font-size:18px;line-height:24px;white-space:normal}
+.fillrow{display:flex;align-items:center;gap:14px;height:44px;font-size:18px;border-bottom:1px solid var(--line)}
+.fillrow:last-child{border-bottom:0}
+.fillrow .qid{width:40px;flex:none;font-weight:700;color:#7a5d10}
+.fillrow .pill{flex:none;min-width:62px;justify-content:center;padding:0 12px}
+.fillrow .ql{width:128px;flex:none;white-space:nowrap}
+.fillrow .qt{flex:1;min-width:0;color:var(--muted);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route{display:flex;align-items:center;gap:12px;height:46px;font-size:20px}
+.route .rb{width:26px;height:26px;border-radius:50%;border:2px solid #cfc8b4;flex:none;display:flex;align-items:center;justify-content:center}
+.route .rb svg{width:16px;height:16px;color:#fff}
+.route.pick .rb{background:var(--green);border-color:var(--green)}
+.route.pick b{font-weight:700}
+.route.dim{color:#a39e92}
+.route small{font-size:17px;color:var(--muted)}
+.route.dim small{color:#b2ad9f}
+
+/* ---------- Review lane ---------- */
+#readCard{left:1326px;top:278px;width:500px;height:358px;padding:8px 18px 4px;overflow:hidden}
+.evrow{display:flex;align-items:center;gap:8px;height:32px;border-bottom:1px solid var(--line);font-size:17px}
+.evrow:last-child{border-bottom:0}
+.evrow .qid{width:34px;flex:none;font-weight:700;color:#7a5d10}
+.evrow b{width:36px;flex:none}
+.evrow .whyplain{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evrow b.miss{color:var(--amber)}
+#scoreCard{left:1326px;top:644px;width:500px;height:152px;padding:12px 22px 14px;
+  background:radial-gradient(160px 90px at 70px 96px,rgba(30,127,82,.12),transparent 72%),var(--card)}
+#scoreCard .c-head{height:32px}
+#scoreCard .score-body{margin-top:6px;gap:20px}
+#scoreCard .gauge,#scoreCard .gauge svg{width:92px;height:92px}
+#scoreCard .gauge b{font-size:30px;line-height:30px;color:#C43A2E}
+#scoreCard .gauge b small{font-size:15px;line-height:16px;color:#C43A2E;margin-top:1px}
+.score-body{display:flex;align-items:center;gap:22px;margin-top:10px}
+.gauge{position:relative;width:110px;height:110px;flex:none}
+.gauge svg{width:110px;height:110px;transform:rotate(-90deg);filter:drop-shadow(0 0 8px rgba(196,58,46,.28))}
+.gauge .arc{stroke-dasharray:251.3;stroke-dashoffset:251.3;transition:none}
+.gauge b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:30px;font-weight:700;line-height:32px;color:var(--ink);font-variant-numeric:tabular-nums}
+.gauge b small{font-size:17px;font-weight:600;line-height:20px;color:var(--muted)}
+.score-copy{min-width:0;flex:1}
+.score-kicker{font-size:15px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#7a5d10;margin-bottom:10px}
+.tally{display:flex;flex-wrap:wrap;gap:8px}
+.tally div{height:30px;padding:0 12px;border-radius:15px;font-size:16px;font-weight:600;line-height:30px;display:flex;align-items:center;gap:8px}
+.tally .yes{background:var(--green-bg);color:var(--green)}
+.tally .no{background:var(--amber-bg);color:var(--amber)}
+.tally .na{background:var(--grey-bg);color:var(--grey)}
+.tally i{display:inline-block;width:8px;height:8px;border-radius:50%}
+
+/* ---------- completed survey (sheet) ---------- */
+#sheet{left:60px;top:150px;width:1800px;height:648px;border-radius:24px;background:var(--card);color:var(--ink);box-shadow:0 30px 70px rgba(0,0,0,.5);overflow:hidden}
+.sheet-main{position:absolute;left:28px;top:24px;bottom:22px;width:1292px}
+.dest{height:78px;border-radius:16px;padding:12px 20px;display:flex;flex-direction:column;justify-content:center;background:#F6F1E4;border:1px solid rgba(28,27,25,.08)}
+.dest .kicker{font-size:14px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#7a5d10}
+.dest b{font-size:24px;line-height:30px;margin-top:2px}
+.dest span{font-size:17px;color:var(--muted);margin-top:2px}
+#tbl,.sheet-foot,.sheet-side{opacity:0;pointer-events:none;transition:opacity var(--t)}
+#sheet.on #tbl,
+#sheet.on .sheet-foot,
+#sheet.on .sheet-side{opacity:1;pointer-events:auto}
+#tbl{position:absolute;left:0;right:0;top:94px}
+.tr{display:grid;grid-template-columns:46px 256px 84px 62px 368px 56px 1fr;align-items:center;height:34px;border-bottom:1px solid var(--line);font-size:16px}
+.tr > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px}
+.tr.th{font-weight:700;color:var(--muted);font-size:16px;border-bottom:2px solid rgba(28,27,25,.18)}
+.tr .id{font-weight:700;color:#7a5d10}
+.tr .qt{font-style:italic}
+.tr .tm{font-variant-numeric:tabular-nums;color:var(--muted)}
+.tr .wy{color:#4a463e}
+.tr.flag{background:rgba(168,80,12,.07)}
+.sheet-foot{position:absolute;left:0;right:0;bottom:0;height:36px;display:flex;align-items:center;gap:24px;font-size:18px;border-top:2px solid rgba(28,27,25,.18)}
+.sheet-foot b{font-weight:700}
+.sheet-foot .sep{width:1px;height:24px;background:var(--line)}
+.sheet-side{position:absolute;right:28px;top:24px;bottom:22px;width:424px;border-radius:20px;padding:26px 22px 22px;
+  background:linear-gradient(180deg,#16150f 0%,#10100e 100%);color:var(--cream);border:1px solid rgba(212,175,55,.35);
+  box-shadow:inset 0 1px 0 rgba(252,246,226,.06)}
+.sheet-side .kicker{font-size:14px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--gold)}
+.sheet-side h3{font-family:var(--serif);font-weight:600;font-size:32px;line-height:1.05;margin:10px 0 12px;color:var(--cream)}
+.sheet-side p{font-size:18px;line-height:26px;color:rgba(252,246,226,.72);margin-bottom:22px}
+.sheet-side ul{list-style:none;display:flex;flex-direction:column;gap:14px}
+.sheet-side li{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(212,175,55,.18)}
+.sheet-side li i{width:10px;height:10px;border-radius:50%;background:var(--gold);margin-top:7px;flex:none;box-shadow:0 0 0 4px rgba(212,175,55,.16)}
+.sheet-side li b{display:block;font-size:20px;line-height:26px;color:var(--cream)}
+.sheet-side li span{display:block;margin-top:3px;font-size:16px;line-height:22px;color:rgba(252,246,226,.68)}
+
+/* ---------- closing ---------- */
+#closing{left:60px;top:150px;width:1800px;height:648px;border-radius:28px;background:#0b0b0c;border:1px solid rgba(212,175,55,.35)}
+.benefits{position:absolute;left:60px;right:60px;top:70px;display:flex;gap:30px}
+.ben{flex:1;height:345px;border-radius:22px;padding:34px 30px;background:linear-gradient(180deg,rgba(212,175,55,.10),rgba(255,255,255,.03));border:1px solid rgba(212,175,55,.30)}
+.ben .bi{width:64px;height:64px;border-radius:50%;border:1.5px solid var(--gold);color:var(--gold);display:flex;align-items:center;justify-content:center;margin-bottom:24px}
+.ben .bi svg{width:30px;height:30px}
+.ben h3{font-size:30px;font-weight:700;line-height:38px;color:var(--cream);margin-bottom:12px}
+.ben p{font-size:23px;line-height:33px;color:rgba(252,246,226,.78)}
+.fx.ben{transform:translateY(16px)}
+#closing .ben:nth-child(2){transition-delay:.08s}#closing .ben:nth-child(3){transition-delay:.16s}#closing .ben:nth-child(4){transition-delay:.24s}
+.lead{position:absolute;left:0;right:0;top:468px;text-align:center}
+.lead .big{font-family:var(--serif);font-weight:600;font-size:76px;color:var(--gold);display:inline-flex;align-items:center;gap:22px}
+.lead .big.sub{display:flex;justify-content:center;font-size:40px;margin-top:16px}
+.lead .big svg{width:52px;height:52px}
+
+/* caption + chrome */
+#caption{left:160px;width:1600px;top:868px;height:72px;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-size:28px;line-height:36px;color:#F3EDDC;transition:opacity .2s}
+#caption > span{max-width:100%;min-width:0}
+#caption.hide{opacity:0}
+#progress{left:0;bottom:0;height:5px;width:1920px;background:rgba(255,255,255,.06)}
+#bar{height:100%;width:0;background:linear-gradient(90deg,var(--gold-d),var(--gold));transition:width var(--t)}
+#nav{left:0;width:1920px;bottom:10px;height:36px;display:flex;align-items:center;justify-content:center;gap:12px;z-index:5}
+.navbtn{width:32px;height:32px;border-radius:16px;border:1px solid rgba(212,175,55,.35);background:transparent;color:rgba(252,246,226,.72);font-size:22px;line-height:1;cursor:pointer;font-family:var(--sans);padding:0}
+.navbtn:hover{color:var(--gold);border-color:var(--gold)}
+#dots{display:flex;align-items:center;gap:8px}
+.dot{position:relative;width:10px;height:10px;border-radius:50%;border:0;padding:0;background:rgba(252,246,226,.28);cursor:pointer}
+.dot.on{background:var(--gold)}
+.dot:hover{background:var(--gold-l)}
+.dot .tip{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);white-space:nowrap;background:#16150f;color:var(--cream);border:1px solid rgba(212,175,55,.35);border-radius:8px;padding:5px 10px;font-size:14px;font-family:var(--sans);opacity:0;pointer-events:none;transition:opacity .15s}
+.dot:hover .tip{opacity:1}
+#nav #counter{position:static;margin-left:6px;font-size:18px;color:rgba(252,246,226,.45);letter-spacing:1px;font-variant-numeric:tabular-nums}
+
+/* video example */
+#vidBtns{left:0;width:1920px;top:812px;z-index:8;display:none;gap:10px;align-items:center;justify-content:center}
+#vidBtns.on{display:flex}
+.videx{height:40px;padding:0 14px 0 12px;border-radius:20px;border:1px solid var(--gold);background:rgba(10,10,11,.82);color:var(--gold);
+  font-family:var(--sans);font-size:17px;font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.videx svg{width:14px;height:14px;flex:none}
+.videx:hover{background:var(--gold);color:#111}
+#viewLabel{position:absolute;left:36px;top:28px;height:44px;display:flex;align-items:center;padding:0 16px;border-radius:22px;
+  background:rgba(10,10,11,.8);color:var(--gold);font-family:var(--sans);font-size:18px;font-weight:600;border:1px solid rgba(212,175,55,.45)}
+#viewer{inset:0;z-index:30;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center}
+#viewer.on{display:flex}
+#viewer video{width:1760px;height:990px;object-fit:contain;background:#000;border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+#viewClose{position:absolute;right:36px;top:28px;height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--gold);
+  background:rgba(10,10,11,.8);color:var(--gold);font-family:var(--sans);font-size:18px;font-weight:600;cursor:pointer}
+#viewClose:hover{background:var(--gold);color:#111}
+#demoSlide{left:160px;top:148px;width:1600px;height:700px;border-radius:22px;overflow:hidden;background:#000;
+  box-shadow:0 30px 70px rgba(0,0,0,.45);border:1px solid rgba(212,175,55,.35)}
+#demoSlide video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+#questions{left:0;top:180px;width:1920px;height:620px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#questions h2{font-family:var(--serif);font-weight:600;font-size:128px;line-height:1;color:var(--gold);letter-spacing:.4px}
+#questions p{margin-top:28px;font-size:30px;line-height:40px;color:rgba(252,246,226,.62)}
+
+.tmeta .tm,.pt .tm,.tr .tm{font-variant-numeric:tabular-nums;color:var(--muted)}
+.tmeta .tm{font-size:17px;font-weight:600;width:46px;flex:none}
+
+/* time chip */
+.timechip{position:absolute;right:24px;top:22px;height:40px;padding:0 14px;border-radius:20px;display:flex;align-items:center;gap:8px;
+  font-size:22px;font-weight:600;color:var(--bg);background:var(--gold)}
+.timechip svg{width:20px;height:20px}
+
+/* drill-down chips */
+.vq{height:28px;padding:0 12px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:17px;font-weight:600;letter-spacing:.2px;
+  color:#A9C3FF;background:rgba(37,99,235,.14);border:1px solid rgba(124,163,255,.45);text-decoration:none;white-space:nowrap;cursor:default;
+  transition:opacity var(--t),transform var(--t),background .2s,border-color .2s,color .2s}
+.vq svg{width:14px;height:14px;flex:none}
+.vq.fx.on{pointer-events:auto;cursor:pointer}
+.vq.fx.on:hover{background:rgba(37,99,235,.30);border-color:rgba(169,195,255,.85);color:#fff}
+.vq.light{color:var(--blue);background:var(--blue-bg);border-color:rgba(37,99,235,.35)}
+.vq.light.fx.on:hover{background:#D5E1FC;border-color:rgba(37,99,235,.65);color:#1D4ED8}
+.dest.row{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+.dest.row > div{display:flex;flex-direction:column;min-width:0}
+#closing .lead a.lead-link{color:inherit;text-decoration:none;pointer-events:none;display:block}
+#closing.on .lead a.lead-link{pointer-events:auto;cursor:pointer}
+#closing.on .lead a.lead-link:hover .big{color:var(--gold-l)}
+
+/* first-slide hint */
+#hint{left:0;width:1920px;top:818px;text-align:center;font-size:18px;letter-spacing:.3px;
+  color:rgba(252,246,226,.58);pointer-events:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <defs>
+  <symbol id="i-file" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9.2 16.2v-3.4l3.6-.7v3.4"/><circle cx="8.2" cy="16.4" r="1.15"/><circle cx="11.8" cy="15.7" r="1.15"/></g></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></g></symbol>
+  <symbol id="i-worker" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></g></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3 12h1M7 8v8M11 4v16M15 7v10M19 10v4M22 12h-1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></g></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-form" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></g></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></g></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></g></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path fill="currentColor" d="M4 17.5c0-4.6 2-8 6-10l.9 1.4C8.6 10.3 7.6 12 7.4 14H10v6H4zm10 0c0-4.6 2-8 6-10l.9 1.4c-2.3 1.4-3.3 3.1-3.5 5.1H20v6h-6z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.2v13.6L19 12z"/></symbol>
+ </defs>
+</svg>
+
+<div id="viewport"><div id="stage" class="ge1 eq1">
+
+ <img id="logo" class="abs" alt="Qmoxi" src="qmoxi-logo.png">
+ <div class="abs headline" style="height:70px">
+  <div class="hl-swap" data-in="1" data-out="7">What happens after a call is <em>recorded</em></div>
+  <div class="hl-swap" data-in="7" data-out="8">The <em>Completed</em> Survey</div>
+  <div class="hl-swap" data-in="8" data-out="9">What this means for <em>your team</em></div>
+  <div class="hl-swap" data-in="9" data-out="10">The full <em>video</em> example</div>
+ </div>
+ <div id="prepared" class="abs">A sample call<br>evaluation</div>
+
+ <!-- ===== Recording ===== -->
+ <div id="gR" class="grp">
+ <div id="lane1" class="abs lane">
+  <div class="lane-head"><div class="lane-icon"><svg><use href="#i-inbox"/></svg></div>
+   <div><div class="lane-name">Q Hub</div><div class="lane-sub">Receives, holds, scans</div></div></div>
+  <div class="timechip fx fade" data-in="2"><svg><use href="#i-clock"/></svg>9:10</div>
+  <div class="lane-rule"></div>
+ </div>
+ <div id="conn1" class="abs conn"><svg><use href="#i-arrow"/></svg></div>
+ <div id="phHub" class="abs placeholder fx fade" data-in="1" data-out="2" style="left:80px;top:436px"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 6h12l10 10v24a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z"/><path d="M28 6v8a2 2 0 0 0 2 2h8"/><path d="M18 31v-7"/><path d="M24 33v-13"/><path d="M30 31v-9"/></svg>Waiting for a call recording</div>
+
+ <div id="fileCard" class="abs card w500 fx" data-in="2" data-out="7">
+  <div class="ficon"><svg><use href="#i-file"/></svg></div>
+  <div><div class="f-title">call-1842.mp3 <span class="pill green">Received</span></div>
+   <div class="f-sub">From the call system</div></div>
+ </div>
+ <div id="holdCard" class="abs card w500 fx" data-in="2" data-out="7">
+  <svg style="width:26px;height:26px;color:#7a5d10;flex:none"><use href="#i-inbox"/></svg>
+  <b>Held</b><span>The recording stays in Q Hub</span>
+ </div>
+ <div id="waveCard" class="abs card w500 fx" data-in="2" data-out="7">
+  <div class="c-head"><div class="c-title"><svg><use href="#i-wave"/></svg>Scanned</div><span class="pill sm green"><svg><use href="#i-check"/></svg>Audio read</span></div>
+  <svg id="wave" viewBox="0 0 452 140">
+   <defs>
+    <linearGradient id="scanGlow" x1="0" y1="0" x2="1" y2="0">
+     <stop offset="0" stop-color="#D4AF37" stop-opacity="0"/>
+     <stop offset=".5" stop-color="#F3D56A" stop-opacity=".95"/>
+     <stop offset="1" stop-color="#D4AF37" stop-opacity="0"/>
+    </linearGradient>
+   </defs>
+  </svg>
+  <div class="axis"><span>0:00</span><span>9:10</span></div>
+ </div>
+ </div>
+
+ <!-- ===== Transcript ===== -->
+ <div id="gT" class="grp">
+ <div id="lane2" class="abs lane">
+  <div class="lane-head"><div class="lane-icon"><svg><use href="#i-worker"/></svg></div>
+   <div><div class="lane-name">Q Worker</div><div class="lane-sub">Transcribes and fills it</div></div></div>
+  <div class="lane-rule"></div>
+ </div>
+ <div id="conn2" class="abs conn"><svg><use href="#i-arrow"/></svg></div>
+ <div class="abs placeholder fx fade" data-in="1" data-out="3" style="left:696px;top:436px"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="18" y="5" width="12" height="8" rx="2.2"/><path d="M30 9h5a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V13a4 4 0 0 1 4-4h5"/><path d="M17.5 27.5 22.5 32.5 31.5 22.5"/></svg>Transcribes the call and fills the survey</div>
+
+ <div id="tCard" class="abs card fx" data-in="3" data-out="7">
+  <div class="tl"><div class="tmeta"><span class="tm">0:01</span><span class="spk"><span class="swap r-agent on">Agent · Jordan</span></span></div>
+   <div class="ttext">Thank you for calling. My name is Jordan.</div></div>
+  <div class="tl"><div class="tmeta"><span class="tm">0:09</span><span class="spk"><span class="swap r-member on">Caller · Sam</span></span></div>
+   <div class="ttext">Sam Rivera.</div></div>
+  <div class="tl"><div class="tmeta"><span class="tm">0:56</span><span class="spk"><span class="swap r-member on">Caller · Sam</span></span></div>
+   <div class="ttext">1842 Oak Street, Madison, Wisconsin 53703.</div></div>
+  <div class="tl"><div class="tmeta"><span class="tm">3:00</span><span class="spk"><span class="swap r-agent on">Agent · Jordan</span></span></div>
+   <div class="ttext">A three question survey is at the end of this call.</div></div>
+ </div>
+
+ <div id="sumCard" class="abs card fx" data-in="4" data-out="7">
+  <div class="swap" data-in="4" data-out="5">
+   <div class="c-head"><div class="c-title"><svg><use href="#i-route"/></svg>Which survey</div></div>
+   <div class="route pick"><span class="rb"><svg><use href="#i-check"/></svg></span><div><b>Customer Support</b><small>A customer’s own account</small></div></div>
+   <div class="route dim"><span class="rb"></span><div><b>Partner Support</b><small>Locations, retailers, and partners</small></div></div>
+  </div>
+  <div class="swap" data-in="5">
+   <div class="c-head"><div class="c-title"><svg><use href="#i-form"/></svg>Filled from the call</div><span class="pill sm green">Customer Support</span></div>
+   <div class="fillrow"><span class="qid">Q2</span><span class="pill sm green">Yes</span><span class="qt">“on a recorded line.”</span></div>
+   <div class="fillrow"><span class="qid">Q4</span><span class="pill sm green">Yes</span><span class="qt">“1842 Oak Street…”</span></div>
+   <div class="fillrow"><span class="qid">Q8</span><span class="pill sm green">Yes</span><span class="qt">“turn the autopay off…”</span></div>
+   <div class="fillrow"><span class="qid">Q12</span><span class="pill sm green">Yes</span><span class="qt">“a three question survey…”</span></div>
+  </div>
+ </div>
+ </div>
+
+ <!-- ===== Q Auditor ===== -->
+ <div id="gS" class="grp">
+ <div id="lane3" class="abs lane">
+  <div class="lane-head"><div class="lane-icon"><svg><use href="#i-shield"/></svg></div>
+   <div><div class="lane-name">Q Auditor</div><div class="lane-sub">Checks each answer</div></div></div>
+  <div class="lane-rule"></div>
+ </div>
+ <div class="abs placeholder fx fade" data-in="1" data-out="6" style="left:1312px;top:436px"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 5.5 39.5 11.2v12.4c0 10.4-6.5 17.7-15.5 20.9C14.9 41.3 8.5 34 8.5 23.6V11.2z"/><path d="M17.2 24.6 22.2 29.6 31.4 19.8"/></svg>Rereads the call and scores it</div>
+
+ <div id="readCard" class="abs card fx" data-in="6" data-out="7">
+  <div class="c-head"><div class="c-title"><svg><use href="#i-quote"/></svg>Why each answer</div></div>
+  <div class="evrow"><span class="qid">Q1</span><b>Yes</b><span class="whyplain">Name and company said up front.</span></div>
+  <div class="evrow"><span class="qid">Q2</span><b>Yes</b><span class="whyplain">Said the call is on a recorded line.</span></div>
+  <div class="evrow"><span class="qid">Q3</span><b>Yes</b><span class="whyplain">Caller gave their name, Sam Rivera.</span></div>
+  <div class="evrow"><span class="qid">Q4</span><b>Yes</b><span class="whyplain">Full mailing address confirmed.</span></div>
+  <div class="evrow"><span class="qid">Q5</span><b class="miss">No</b><span class="whyplain">Email was not confirmed.</span></div>
+  <div class="evrow"><span class="qid">Q6</span><b>Yes</b><span class="whyplain">Asked for the phone number on the account.</span></div>
+  <div class="evrow"><span class="qid">Q7</span><b>Yes</b><span class="whyplain">Service runs through November 25.</span></div>
+  <div class="evrow"><span class="qid">Q8</span><b>Yes</b><span class="whyplain">Autopay was turned off.</span></div>
+  <div class="evrow"><span class="qid">Q11</span><b>Yes</b><span class="whyplain">Asked if there were other questions.</span></div>
+  <div class="evrow"><span class="qid">Q12</span><b>Yes</b><span class="whyplain">Survey mentioned at the close.</span></div>
+ </div>
+ <div id="scoreCard" class="abs card fx" data-in="6" data-out="7">
+  <div class="c-head"><div class="c-title"><svg><use href="#i-check"/></svg>Score</div><span class="pill sm green">Scored</span></div>
+  <div class="score-body">
+   <div class="gauge"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="40" fill="none" stroke="#EFE8D6" stroke-width="8"/><circle class="arc" cx="48" cy="48" r="40" fill="none" stroke="#1E7F52" stroke-width="8" stroke-linecap="round"/></svg><b><span id="scoreNum">94</span><small id="scorePct">%</small></b></div>
+   <div class="score-copy">
+    <div class="score-kicker">Call quality</div>
+    <div class="tally">
+     <div class="yes"><i style="background:var(--green)"></i>9 Yes</div>
+     <div class="no"><i style="background:var(--amber)"></i>1 No</div>
+     <div class="na"><i style="background:#8b8680"></i>2 N/A</div>
+    </div>
+   </div>
+  </div>
+ </div>
+ </div>
+
+ <!-- ===== Completed survey ===== -->
+ <div id="sheet" class="abs fx fade" data-in="7" data-out="8">
+  <div class="sheet-main">
+   <div class="dest"><div class="kicker">Survey</div><b>Survey entered</b><span>Customer Support · Jordan and Sam · Reviewed</span></div>
+   <div id="tbl">
+    <div class="tr th"><div>ID</div><div>Question</div><div>Answer</div><div>Score</div><div>Quote</div><div>Time</div><div>Why</div></div>
+    <div class="tr"><div class="id">Q1</div><div>Name and company in greeting</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“My name is Jordan.”</div><div><span class="tm">0:01</span></div><div class="wy">Name and company both said up front.</div></div>
+    <div class="tr"><div class="id">Q2</div><div>Told the call is recorded</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“on a recorded line.”</div><div><span class="tm">0:03</span></div><div class="wy">Said the call is on a recorded line.</div></div>
+    <div class="tr"><div class="id">Q3</div><div>Caller identified</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“Sam Rivera.”</div><div><span class="tm">0:09</span></div><div class="wy">Caller gave their name, Sam Rivera.</div></div>
+    <div class="tr"><div class="id">Q4</div><div>Mailing address confirmed</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“1842 Oak Street, Madison, Wisconsin 53703.”</div><div><span class="tm">0:56</span></div><div class="wy">Full mailing address confirmed.</div></div>
+    <div class="tr"><div class="id">Q5</div><div>Email confirmed</div><div><span class="pill sm amber">No</span></div><div>0</div><div class="qt">–</div><div class="tm">–</div><div class="wy">Email was not confirmed.</div></div>
+    <div class="tr"><div class="id">Q6</div><div>Phone number confirmed</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“What numbers is your account under?”</div><div><span class="tm">0:30</span></div><div class="wy">Asked for the phone number on the account.</div></div>
+    <div class="tr"><div class="id">Q7</div><div>Service date given</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“services up to the 25th of November.”</div><div><span class="tm">1:35</span></div><div class="wy">Service runs through November 25.</div></div>
+    <div class="tr"><div class="id">Q8</div><div>Autopay status checked</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“turn the autopay off…”</div><div><span class="tm">1:17</span></div><div class="wy">Autopay was turned off.</div></div>
+    <div class="tr"><div class="id">Q9</div><div>Autopay disclaimer</div><div><span class="pill sm na">N/A</span></div><div>–</div><div class="qt">–</div><div class="tm">–</div><div class="wy">Autopay was turned off after cancellation.</div></div>
+    <div class="tr"><div class="id">Q10</div><div>Payment consent</div><div><span class="pill sm na">N/A</span></div><div>–</div><div class="qt">–</div><div class="tm">–</div><div class="wy">No payment taken on the call.</div></div>
+    <div class="tr"><div class="id">Q11</div><div>All concerns handled</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“any other questions, any other concerns…”</div><div><span class="tm">2:51</span></div><div class="wy">Asked if the caller had other questions.</div></div>
+    <div class="tr"><div class="id">Q12</div><div>Survey mentioned</div><div><span class="pill sm green">Yes</span></div><div>1</div><div class="qt">“a three question survey…”</div><div><span class="tm">3:00</span></div><div class="wy">Survey mentioned at the close.</div></div>
+   </div>
+   <div class="sheet-foot">
+    <div>Score <b>94%</b></div><div class="sep"></div>
+    <div>Comments <b>N/A</b></div><div class="sep"></div>
+    <div>Rows for review <b>None</b></div>
+   </div>
+  </div>
+  <aside class="sheet-side">
+   <div class="kicker">Q Hub</div>
+   <h3>More than the finished survey</h3>
+   <p>A copy of every answer stays here. Q Hub can also:</p>
+   <ul>
+    <li><i></i><div><b>Video evaluations</b><span>Review a recorded video with the same survey flow.</span></div></li>
+    <li><i></i><div><b>Survey creation</b><span>Build the surveys Q Worker fills from each call.</span></div></li>
+    <li><i></i><div><b>Information redaction</b><span>Hide sensitive details in the recording before review.</span></div></li>
+   </ul>
+  </aside>
+ </div>
+
+ <!-- ===== Closing ===== -->
+ <div id="closing" class="abs fx fade" data-in="8" data-out="9">
+  <div class="benefits">
+   <div class="ben fx" data-in="8"><div class="bi"><svg><use href="#i-file"/></svg></div><h3>Q Hub holds the call</h3><p>It receives the recording, holds it, and scans the audio.</p></div>
+   <div class="ben fx" data-in="8"><div class="bi"><svg><use href="#i-form"/></svg></div><h3>Q Worker fills it in</h3><p>It transcribes the call, picks the survey, and fills it from what was said.</p></div>
+   <div class="ben fx" data-in="8"><div class="bi"><svg><use href="#i-shield"/></svg></div><h3>Q Auditor checks it</h3><p>It checks each answer against the call and scores the survey.</p></div>
+   <div class="ben fx" data-in="8"><div class="bi"><svg><use href="#i-grid"/></svg></div><h3>Entered into the survey</h3><p>A copy of every answer also stays in Q Hub.</p></div>
+  </div>
+  <div class="lead">
+   <div class="big sub">Built for any quality review team</div>
+  </div>
+ </div>
+
+ <div id="demoSlide" class="abs fx fade" data-in="9" data-out="10">
+  <video id="fullVid" muted playsinline loop preload="metadata" src="clips/full-demo.mp4?v=redact"></video>
+ </div>
+
+ <div id="questions" class="abs fx fade" data-in="10">
+  <h2>Any questions?</h2>
+  <p>Q Hub, Q Worker, and Q Auditor can run this review for your team.</p>
+ </div>
+
+ <div id="vidBtns" class="abs">
+  <button type="button" class="videx" data-src="clips/qhub.mp4?v=redact" data-label="Q Hub"><svg><use href="#i-play"/></svg>Q Hub example</button>
+  <button type="button" class="videx" data-src="clips/qworker.mp4?v=redact" data-label="Q Worker"><svg><use href="#i-play"/></svg>Q Worker example</button>
+  <button type="button" class="videx" data-src="clips/qauditor.mp4?v=redact" data-label="Q Auditor"><svg><use href="#i-play"/></svg>Q Auditor example</button>
+ </div>
+ <div id="viewer" class="abs">
+  <video id="viewVid" muted playsinline preload="none"></video>
+  <div id="viewLabel"></div>
+  <button type="button" id="viewClose">Close</button>
+ </div>
+ <div id="hint" class="abs fx fade" data-in="1" data-out="2">Click, or press the right arrow, to continue. F is full screen.</div>
+ <div id="caption" class="abs"></div>
+ <div id="nav" class="abs">
+  <button type="button" class="navbtn" id="navPrev" aria-label="Previous">‹</button>
+  <div id="dots"></div>
+  <button type="button" class="navbtn" id="navNext" aria-label="Next">›</button>
+  <span id="counter">1 / 10</span>
+ </div>
+ <div id="progress" class="abs"><div id="bar"></div></div>
+</div></div>
+
+<script>
+(function(){
+  var TOTAL = 10;
+  var CAPTIONS = [
+    "Q Hub is ready for a call 24/7. Once a call comes in, it is handled automatically.",
+    "Q Hub takes the recording in, and the call is scored on its own.",
+    "Q Worker transcribes the call and labels who is speaking.",
+    "Q Worker identifies which survey to fill from the transcribed text, then completes the work by filling out the survey.",
+    "Those answers are entered on the Customer Support survey.",
+    "Q Auditor checks each answer and scores the call. This call scored 94 percent.",
+    "The finished survey is saved in Q Hub, which can also run video evaluations, create surveys, and redact information.",
+    "The survey is saved, and every answer remains in Q Hub.",
+    "The full example, from Q Hub picking up the call through the finished survey.",
+    ""
+  ];
+  var NAMES = ['Overview','Q Hub','Transcript','Which survey','Filled answers','Q Auditor','Completed survey','Closing','Video example','Questions'];
+  var ACTIVE = {1:[],2:[1],3:[2],4:[2],5:[2],6:[3],7:[],8:[],9:[],10:[]};
+  var stage = document.getElementById('stage');
+  var cap = document.getElementById('caption');
+
+  var wave = document.getElementById('wave'), NS = 'http://www.w3.org/2000/svg';
+  var BARS = 72, seed = 7, bars = [];
+  function rnd(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+  for (var i = 0; i < BARS; i++){
+    var h = 18 + Math.round(rnd() * 100 * (0.55 + 0.45 * Math.sin(i / 5) * Math.sin(i / 5)));
+    var r = document.createElementNS(NS, 'rect');
+    r.setAttribute('class', 'b');
+    r.setAttribute('x', i * 6.28); r.setAttribute('y', 70 - h / 2);
+    r.setAttribute('width', 4); r.setAttribute('height', h); r.setAttribute('rx', 2);
+    wave.appendChild(r);
+    bars.push({el:r, h:h, x:i * 6.28});
+  }
+  var scan = document.createElementNS(NS, 'rect');
+  scan.setAttribute('class', 'scan');
+  scan.setAttribute('x', '-18');
+  scan.setAttribute('y', '8');
+  scan.setAttribute('width', '28');
+  scan.setAttribute('height', '124');
+  wave.appendChild(scan);
+  var waveCard = document.getElementById('waveCard');
+  var waveRaf = 0, waveStart = 0;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function setBar(bar, height){
+    var next = Math.max(8, height);
+    bar.el.setAttribute('height', next);
+    bar.el.setAttribute('y', 70 - next / 2);
+  }
+  function tickWave(now){
+    if (!waveCard.classList.contains('on') || reduceMotion){
+      waveRaf = 0;
+      scan.setAttribute('x', '-18');
+      for (var b = 0; b < bars.length; b++) setBar(bars[b], bars[b].h);
+      return;
+    }
+    if (!waveStart) waveStart = now;
+    var t = (now - waveStart) / 1000;
+    var scanX = ((t * 78) % 520) - 34;
+    scan.setAttribute('x', scanX);
+    for (var i = 0; i < bars.length; i++){
+      var bar = bars[i];
+      var dist = Math.abs((bar.x + 2) - (scanX + 14));
+      var boost = dist < 36 ? (1 - dist / 36) * 0.22 : 0;
+      var pulse = 1 + 0.07 * Math.sin(t * 3.4 + i * 0.38) + boost;
+      setBar(bar, bar.h * pulse);
+    }
+    waveRaf = requestAnimationFrame(tickWave);
+  }
+  function syncWave(){
+    if (waveCard.classList.contains('on') && !reduceMotion){
+      if (!waveRaf){
+        waveStart = 0;
+        waveRaf = requestAnimationFrame(tickWave);
+      }
+    } else if (waveRaf){
+      cancelAnimationFrame(waveRaf);
+      waveRaf = 0;
+      waveStart = 0;
+      scan.setAttribute('x', '-18');
+      for (var i = 0; i < bars.length; i++) setBar(bars[i], bars[i].h);
+    }
+  }
+
+  var scoreNum = document.getElementById('scoreNum');
+  var scorePct = document.getElementById('scorePct');
+  var scoreArc = document.querySelector('#scoreCard .arc');
+  var scoreSvg = document.querySelector('#scoreCard .gauge svg');
+  var scoreValue = scoreNum ? scoreNum.parentNode : null;
+  var scoreRaf = 0;
+  function mixRgb(a, b, t){
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * t),
+      Math.round(a[1] + (b[1] - a[1]) * t),
+      Math.round(a[2] + (b[2] - a[2]) * t)
+    ];
+  }
+  function scoreRgb(pct){
+    var red = [196, 58, 46], yellow = [214, 164, 32], green = [30, 127, 82];
+    if (pct <= 50) return mixRgb(red, yellow, pct / 50);
+    return mixRgb(yellow, green, Math.min(1, (pct - 50) / 44));
+  }
+  function paintScore(pct){
+    var rgb = scoreRgb(pct);
+    var color = 'rgb(' + rgb.join(',') + ')';
+    if (scoreNum) scoreNum.textContent = String(Math.round(pct));
+    if (scoreValue) scoreValue.style.color = color;
+    if (scorePct) scorePct.style.color = color;
+    if (scoreArc){
+      scoreArc.style.stroke = color;
+      scoreArc.style.strokeDashoffset = String(251.3 * (1 - pct / 100));
+    }
+    if (scoreSvg) scoreSvg.style.filter = 'drop-shadow(0 0 8px rgba(' + rgb.join(',') + ',.34))';
+  }
+  function syncScore(){
+    if (scoreRaf){ cancelAnimationFrame(scoreRaf); scoreRaf = 0; }
+    if (!scoreNum) return;
+    if (step !== 6){ paintScore(0); return; }
+    if (reduceMotion){ paintScore(94); return; }
+    var start = performance.now();
+    paintScore(0);
+    function tick(now){
+      var p = Math.min(1, (now - start) / 1400);
+      var eased = 1 - Math.pow(1 - p, 3);
+      paintScore(94 * eased);
+      if (p < 1) scoreRaf = requestAnimationFrame(tick);
+      else { paintScore(94); scoreRaf = 0; }
+    }
+    scoreRaf = requestAnimationFrame(tick);
+  }
+
+  var items = Array.prototype.slice.call(document.querySelectorAll('[data-in]'));
+  var step = 1, capTimer = null;
+  var dots = document.getElementById('dots');
+  NAMES.forEach(function(name, idx){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dot';
+    b.setAttribute('data-step', String(idx + 1));
+    b.setAttribute('aria-label', name);
+    var tip = document.createElement('span');
+    tip.className = 'tip';
+    tip.textContent = (idx + 1) + '. ' + name;
+    b.appendChild(tip);
+    b.addEventListener('click', function(e){ e.stopPropagation(); go(+b.getAttribute('data-step')); });
+    dots.appendChild(b);
+  });
+  function fit(){
+    var dpr = window.devicePixelRatio || 1;
+    var s = Math.min(window.innerWidth/1920, window.innerHeight/1080);
+    s = Math.max(0.2, Math.floor(s * dpr * 20) / (dpr * 20));
+    var x = Math.round((window.innerWidth - 1920 * s) / 2);
+    var y = Math.round((window.innerHeight - 1080 * s) / 2);
+    stage.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+  }
+  function render(instant){
+    var cls = [];
+    for (var i=1;i<=step;i++) cls.push('ge'+i);
+    cls.push('eq'+step);
+    stage.className = cls.join(' ');
+    items.forEach(function(el){
+      var a = +el.getAttribute('data-in'), b = +(el.getAttribute('data-out')||99);
+      el.classList.toggle('on', step>=a && step<b);
+    });
+    [1,2,3].forEach(function(n){ document.getElementById('lane'+n).classList.toggle('active', ACTIVE[step].indexOf(n)>=0); });
+    [['conn1',3],['conn2',6]].forEach(function(c){
+      var el = document.getElementById(c[0]);
+      el.classList.toggle('lit', step===c[1]); el.classList.toggle('done', step>c[1]);
+    });
+    var lanes = document.querySelectorAll('.lane, .conn');
+    for (var j=0;j<lanes.length;j++){ lanes[j].style.opacity = step>=9 ? '0' : (step>=7 ? '0.15' : ''); }
+    cap.style.opacity = step===10 ? '0' : '';
+    Array.prototype.forEach.call(document.querySelectorAll('.dot'), function(dot){
+      dot.classList.toggle('on', +dot.getAttribute('data-step')===step);
+    });
+    document.getElementById('counter').textContent = step + ' / ' + TOTAL;
+    document.getElementById('bar').style.width = (step/TOTAL*100) + '%';
+    var text = CAPTIONS[step-1];
+    clearTimeout(capTimer);
+    if (instant){ cap.textContent = text; cap.classList.remove('hide'); }
+    else { cap.classList.add('hide'); capTimer = setTimeout(function(){ cap.textContent = text; cap.classList.remove('hide'); }, 200); }
+    try { history.replaceState(null, '', '#' + step); } catch(e) {}
+    syncVideo();
+    syncWave();
+    syncScore();
+  }
+  var vidBtns = document.getElementById('vidBtns');
+  var viewer = document.getElementById('viewer');
+  var viewVid = document.getElementById('viewVid');
+  var viewLabel = document.getElementById('viewLabel');
+  var fullVid = document.getElementById('fullVid');
+  viewVid.muted = true;
+  fullVid.muted = true;
+  fullVid.loop = true;
+  fullVid.addEventListener('ended', function(){
+    fullVid.currentTime = 0;
+    if (step === 9) playEl(fullVid);
+  });
+  function playEl(el){
+    el.muted = true;
+    var p = el.play();
+    if (p && p.catch) p.catch(function(){});
+  }
+  function closeViewer(){
+    viewer.classList.remove('on');
+    viewVid.pause();
+  }
+  function openViewer(src, label){
+    viewer.classList.add('on');
+    viewLabel.textContent = label;
+    viewVid.src = src;
+    viewVid.load();
+    viewVid.addEventListener('loadeddata', function ready(){
+      viewVid.removeEventListener('loadeddata', ready);
+      playEl(viewVid);
+    });
+  }
+  function syncVideo(){
+    vidBtns.classList.toggle('on', step >= 2 && step <= 8);
+    closeViewer();
+    if (step === 9){
+      fullVid.loop = true;
+      fullVid.load();
+      fullVid.addEventListener('loadeddata', function ready(){
+        fullVid.removeEventListener('loadeddata', ready);
+        if (step === 9) playEl(fullVid);
+      });
+    } else {
+      fullVid.pause();
+    }
+  }
+  ['click','dblclick','contextmenu','mousedown','mouseup'].forEach(function(t){
+    vidBtns.addEventListener(t, function(e){ e.stopPropagation(); });
+    viewer.addEventListener(t, function(e){ e.stopPropagation(); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.videx'), function(btn){
+    btn.addEventListener('click', function(){ openViewer(btn.getAttribute('data-src'), btn.getAttribute('data-label')); });
+  });
+  document.getElementById('viewClose').addEventListener('click', function(){ closeViewer(); });
+  viewer.addEventListener('click', function(e){ if (e.target === viewer) closeViewer(); });
+  function go(n){
+    n = Math.max(1, Math.min(TOTAL, n));
+    if (n===step) return;
+    step = n;
+    render(false);
+  }
+  window.__go = go;
+  document.getElementById('navPrev').addEventListener('click', function(e){ e.stopPropagation(); go(step-1); });
+  document.getElementById('navNext').addEventListener('click', function(e){ e.stopPropagation(); go(step+1); });
+  /* A click, double-click, right-click or key press on a link opens it and never changes the slide. */
+  Array.prototype.forEach.call(document.querySelectorAll('a.vlink'), function(a){
+    ['click','dblclick','contextmenu','mousedown','mouseup'].forEach(function(t){
+      a.addEventListener(t, function(e){ e.stopPropagation(); });
+    });
+    a.addEventListener('click', function(){ setTimeout(function(){ a.blur(); }, 0); });
+  });
+  document.addEventListener('keydown', function(e){
+    var k = e.key;
+    if (viewer.classList.contains('on') && k==='Escape'){ e.preventDefault(); closeViewer(); return; }
+    if (e.target && e.target.closest && e.target.closest('a.vlink, .videx, #viewer') && (k==='Enter' || k===' ' || k==='Spacebar')) return;
+    if (k>='1' && k<='9'){ e.preventDefault(); go(+k); }
+    else if (k==='0'){ e.preventDefault(); go(10); }
+    else if (k==='ArrowRight' || k===' ' || k==='Spacebar' || k==='PageDown' || k==='Enter'){ e.preventDefault(); go(step+1); }
+    else if (k==='ArrowLeft' || k==='PageUp' || k==='Backspace'){ e.preventDefault(); go(step-1); }
+    else if (k==='Home'){ e.preventDefault(); go(1); }
+    else if (k==='End'){ e.preventDefault(); go(TOTAL); }
+    else if (k==='f' || k==='F'){
+      if (!document.fullscreenElement){ (document.documentElement.requestFullscreen||function(){}).call(document.documentElement); }
+      else { document.exitFullscreen && document.exitFullscreen(); }
+    }
+  });
+  function blocked(e){
+    return e.target && e.target.closest && e.target.closest('#nav, .tab, a.vlink, .videx, #viewer');
+  }
+  document.addEventListener('click', function(e){
+    if (e.button!==0 || blocked(e)) return;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed && String(sel).length) return;
+    go(step+1);
+  });
+  document.addEventListener('contextmenu', function(e){
+    if (blocked(e)) return;
+    e.preventDefault();
+    go(step-1);
+  });
+  window.addEventListener('resize', fit);
+  var h = parseInt((location.hash||'').replace('#',''),10);
+  if (h>=1 && h<=TOTAL) step = h;
+  fit(); render(true);
+})();
+</script>
+</body>
+</html>
